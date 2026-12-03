@@ -1,3 +1,4 @@
+<h1> User Flag </h1>
 The provided IP for this instance is 10.129.230.201
 
 1.  We start with the ol' reliable `nmap` with option -A for more details:
@@ -37,18 +38,19 @@ The provided IP for this instance is 10.129.230.201
 
 5.  We can try those credentials with ssh `ssh bob@10.129.230.201`.
     Once logged into bob account we can now retrieve the user flag:
-    `cat user.txt`
-    c2c7f110d0651d99c5fb2d544fb01e92
+    `cat user.txt`<br>
+    c2c7f110d0651d99c5fb2d544fb01e92<br>
     Good job !
 
-    ////// ROOT FLAG //////
+    <h1> ROOT FLAG </h1>
 
-6.  We log into the previously discovered site using the same credentials. It seems to be an AI chat platform.
-    We roam around the site and we end up at /status endpoint, we learn that this service runs inside a docker container and that the docker version is 29.5.0.
-    Some more roaming and there are two endpoints that allow user input, specifically file uploading, /files and /deploy.
-    /deploy looks interesting as there is a notice talking about server-side decompression:
-    " Archives are decompressed and extracted server-side by the container engine. xz-compressed archives provide the best compression ratio but take longer to process than gzip"
-    We search the web for a vulnerability about archive decompression and bingo! CVE-2026-41567.
+6.  We log into the previously discovered site using the same credentials. It seems to be an AI chat platform.<br>
+    We roam around the site and we end up at /status endpoint, we learn that this service runs inside a docker container and that the docker version is 29.5.0 <br>
+    Some more roaming and there are two endpoints that allow user input, specifically file uploading, /files and /deploy.<br>
+    /deploy looks interesting as there is a notice talking about server-side decompression:<br>
+    > "Archives are decompressed and extracted server-side by the container engine. xz-compressed archives provide the best compression ratio but take longer to process than gzip"<br>
+    
+    We search the web for a vulnerability about archive decompression and <b>bingo!</b> CVE-2026-41567.
 
 7.  Basically, compressed archive are decompressed server-side by the docker daemon, but because of an incorrect order of operations the decompression binaries used are from the container's filesystem rather than the host's. That means we have to create a trojan, overwrite the binary of 'xz' with malicious behaviour:
 
@@ -67,10 +69,10 @@ The provided IP for this instance is 10.129.230.201
       return 1;
     }
 ```
-    This trojan is our container escape route, this malicious code will be executed by the docker daemon on the HOST (outside the container).
-    - With mount we make sure /proc exists
-    - With chroot we change the current process' Alpine container root filesystem to the HOST's root filesystem as the location of our reverse shell (ESCAPE ROUTE)   
-    - With chdir we change the current process's working directory
+This trojan is our container escape route, this malicious code will be executed by the docker daemon on the HOST (outside the container).<br>
+    - With mount we make sure /proc exists<br>
+    - With chroot we change the current process' Alpine container root filesystem to the HOST's root filesystem as the location of our reverse shell <b>(ESCAPE ROUTE)</b>.<br>
+    - With chdir we change the current process's working directory<br>
     - Finally with execl we start the reverse shell.
 
 8.  We compile and package our trojan:
